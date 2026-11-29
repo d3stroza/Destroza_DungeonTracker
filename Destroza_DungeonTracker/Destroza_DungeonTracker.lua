@@ -1457,7 +1457,7 @@ local function SetupMinimap()
     local launcher = LDB:NewDataObject("Destroza_DungeonTracker", {
         type = "launcher",
         text = "Destroza Dungeons",
-        icon = "Interface\\Icons\\INV_Misc_Key_03",
+        icon = "Interface\\AddOns\\Destroza_DungeonTracker\\Media\\icon",
         OnClick = function(_, button)
             if button == "RightButton" then
                 Refresh()
@@ -1727,6 +1727,7 @@ local ALIASES = {
 SLASH_DESTROZADUNGEONTRACKER1 = "/rxpd"
 SLASH_DESTROZADUNGEONTRACKER2 = "/rxpdungeons"
 SLASH_DESTROZADUNGEONTRACKER3 = "/ddt"
+SLASH_DESTROZADUNGEONTRACKER4 = "/ddungeons"
 SlashCmdList.DESTROZADUNGEONTRACKER = function(msg)
     msg = (msg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
     local cmd, arg = msg:match("^(%S*)%s*(.-)$")
