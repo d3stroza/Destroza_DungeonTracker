@@ -1295,6 +1295,35 @@ local function CreateFlatButton(parent, width, height, text)
     return b
 end
 
+-- Lock symbol in the title bar: shows while you hover the window (always
+-- while the mouse is on it, also when locked). EllesmereUI's lock when
+-- installed, else Blizzard's. Locked = the window can't be dragged.
+local EUI_LOCK = "Interface\\AddOns\\EllesmereUIDamageMeters\\Media\\"
+local euiLock
+local function LockIcon(locked)
+    if euiLock == nil then
+        local get = C_AddOns and C_AddOns.GetAddOnInfo or GetAddOnInfo
+        local ok, name = false, nil
+        if get then ok, name = pcall(get, "EllesmereUIDamageMeters") end
+        euiLock = ok and type(name) == "string" or false
+    end
+    if euiLock then return EUI_LOCK .. (locked and "dm_locked.png" or "dm_unlocked.png") end
+    return locked and "Interface\\Buttons\\LockButton-Locked-Up" or "Interface\\Buttons\\LockButton-Unlocked-Up"
+end
+
+local function PaintLock()
+    if not frame or not frame.lock then return end
+    local b = frame.lock
+    b.icon:SetTexture(LockIcon(DB.locked))
+    b.icon:SetVertexColor(1, 1, 1, (b:IsMouseOver() or DB.locked) and 1 or 0.6)
+    b:SetShown(frame:IsMouseOver())
+end
+
+local function SetLocked(v)
+    DB.locked = v and true or false
+    PaintLock()
+end
+
 local function CreateMainFrame()
     frame = CreateFrame("Frame", "DestrozaDungeonTrackerFrame", UIParent, BACKDROP_TEMPLATE)
     frame:SetSize(FRAME_WIDTH, 60)
@@ -1342,8 +1371,42 @@ local function CreateMainFrame()
     line:SetPoint("TOPLEFT", frame, "TOPLEFT", 6, -24)
     line:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -6, -24)
 
+    local lock = CreateFrame("Button", nil, frame)
+    lock:SetSize(16, 16)
+    lock:SetPoint("RIGHT", close, "LEFT", -4, 0)
+    lock.icon = lock:CreateTexture(nil, "ARTWORK")
+    lock.icon:SetSize(14, 14)
+    lock.icon:SetPoint("CENTER")
+    lock:SetScript("OnClick", function(self)
+        SetLocked(not DB.locked)
+        if GameTooltip:IsOwned(self) then self:GetScript("OnEnter")(self) end
+    end)
+    lock:SetScript("OnEnter", function(self)
+        PaintLock()
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine(DB.locked and (rawget(L, "TIP_UNLOCK") or "Unlock window")
+            or (rawget(L, "TIP_LOCK") or "Lock window"), 1, 1, 1)
+        GameTooltip:AddLine(DB.locked and (rawget(L, "TIP_UNLOCK_DESC") or "Click: the window can be dragged again.")
+            or (rawget(L, "TIP_LOCK_DESC") or "Click: the window stays where it is. Buttons keep working."),
+            0.85, 0.85, 0.85, true)
+        GameTooltip:Show()
+    end)
+    lock:SetScript("OnLeave", function() GameTooltip:Hide(); PaintLock() end)
+    lock:Hide()
+    frame.lock = lock
+
+    -- the lock only shows while the mouse is on the window (checked 10x a second)
+    local hoverWas, acc = nil, 0
+    frame:HookScript("OnUpdate", function(self, elapsed)
+        acc = acc + elapsed
+        if acc < 0.1 then return end
+        acc = 0
+        local over = self:IsMouseOver()
+        if over ~= hoverWas then hoverWas = over; PaintLock() end
+    end)
+
     local level = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    level:SetPoint("RIGHT", close, "LEFT", -6, 0)
+    level:SetPoint("RIGHT", lock, "LEFT", -6, 0)
     frame.level = level
 
     -- Spaltenkoepfe
@@ -1594,7 +1657,7 @@ local function MenuEntries()
     end
 
     header(L.MENU_OPTIONS)
-    item(L.MENU_LOCK, DB.locked, function() DB.locked = not DB.locked end, true)
+    item(L.MENU_LOCK, DB.locked, function() SetLocked(not DB.locked) end, true)
     item(L.MENU_MINIMAP, not DB.minimap.hide, function() ToggleMinimap(true) end, true)
     item(L.MENU_ALERT, DB.alert ~= false, function() DB.alert = (DB.alert == false) end, true)
     item(rawget(L, "MENU_AHSHOP") or "AH steps to Shopping List", DB.ahShopping ~= false,
@@ -1755,7 +1818,7 @@ SlashCmdList.DESTROZADUNGEONTRACKER = function(msg)
     elseif cmd == "minimap" then
         ToggleMinimap()
     elseif cmd == "lock" then
-        DB.locked = not DB.locked
+        SetLocked(not DB.locked)
         Print(DB.locked and L.MSG_LOCKED or L.MSG_UNLOCKED)
     elseif cmd == "reset" then
         DB.point = nil

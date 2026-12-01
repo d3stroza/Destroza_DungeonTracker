@@ -3,7 +3,7 @@
 ## Notes: Shows how many RestedXP guide steps are left until your next dungeons and loads the RestedXP dungeon quest guides
 ## Notes-deDE: Zeigt, wie viele RestedXP-Schritte es noch bis zu den nächsten Dungeons sind, und lädt die RestedXP-Dungeon-Quest-Guides
 ## Author: Gerrit
-## Version: 3.2.3
+## Version: 3.2.4
 ## Dependencies: RXPGuides
 ## SavedVariables: DestrozaDungeonTrackerDB
 ## SavedVariablesPerCharacter: DestrozaDungeonTrackerCharDB
