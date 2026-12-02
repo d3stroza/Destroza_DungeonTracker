@@ -1241,10 +1241,27 @@ end
 -- Flache Optik: dunkler Hintergrund, 1-Pixel-Rahmen
 ---------------------------------------------------------------------------
 local FLAT       = "Interface\\Buttons\\WHITE8X8"
-local C_BG       = { 0.06, 0.06, 0.06, 0.90 }
-local C_BORDER   = { 0, 0, 0, 1 }
-local C_BTN      = { 0.15, 0.15, 0.15, 1 }
-local C_LINE     = { 0.22, 0.22, 0.22, 1 }
+-- Colours shared with the other Destroza addons (EllesmereUI's warm dark
+-- panel, faint white borders, the EUI accent and font).
+local C_BG       = { 0.069, 0.058, 0.047, 0.90 }
+local C_BORDER   = { 1, 1, 1, 0.15 }
+local C_BTN      = { 0.03, 0.025, 0.02, 0.6 }
+local C_LINE     = { 1, 1, 1, 0.08 }
+
+local function Accent()
+    local g = _G.EllesmereUI and _G.EllesmereUI.ELLESMERE_GREEN
+    if g and g.r then return g.r, g.g, g.b end
+    return 12 / 255, 210 / 255, 157 / 255
+end
+
+local function FontPath()
+    local eui = _G.EllesmereUI
+    if eui and eui.GetFontPath then
+        local ok, path = pcall(eui.GetFontPath)
+        if ok and path then return path end
+    end
+    return STANDARD_TEXT_FONT
+end
 local BACKDROP_TEMPLATE = BackdropTemplateMixin and "BackdropTemplate" or nil
 
 -- 1 echter Bildschirmpixel, unabhaengig von UI-Skalierung
@@ -1267,31 +1284,33 @@ local function ApplyFlat(f, bg, border)
     f:SetBackdropBorderColor(border[1], border[2], border[3], border[4])
 end
 
+-- Same look as the buttons of the other Destroza addons: dark warm field,
+-- faint white border, accent border on hover, EllesmereUI's font.
 local function CreateFlatButton(parent, width, height, text)
     local b = CreateFrame("Button", nil, parent, BACKDROP_TEMPLATE)
     b:SetSize(width, height)
     ApplyFlat(b, C_BTN, C_BORDER)
 
-    local fs = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    local fs = b:CreateFontString(nil, "OVERLAY")
+    fs:SetFont(FontPath(), 11, "")
+    fs:SetTextColor(1, 1, 1, 0.9)
     fs:SetPoint("CENTER", 0, 0)
     b:SetFontString(fs)
-    if GameFontHighlightSmall then
-        b:SetNormalFontObject(GameFontHighlightSmall)
-        b:SetHighlightFontObject(GameFontHighlightSmall)
-    end
-    if GameFontDisableSmall then b:SetDisabledFontObject(GameFontDisableSmall) end
     b:SetText(text or "")
 
-    -- Hover: leicht aufhellen (ohne OnEnter-Skripte zu belegen)
-    b:SetHighlightTexture(FLAT)
-    local hl = b:GetHighlightTexture()
-    if hl then
-        hl:SetVertexColor(1, 1, 1, 0.12)
-        hl:ClearAllPoints()
-        local px = PixelSize(b)
-        hl:SetPoint("TOPLEFT", px, -px)
-        hl:SetPoint("BOTTOMRIGHT", -px, px)
-    end
+    -- Hover: accent border (hooked, so the button's own OnEnter stays free)
+    b:HookScript("OnEnter", function(self)
+        if not self:IsEnabled() then return end
+        local r, g, bl = Accent()
+        self:SetBackdropBorderColor(r, g, bl, 0.9)
+        fs:SetTextColor(1, 1, 1, 1)
+    end)
+    b:HookScript("OnLeave", function(self)
+        self:SetBackdropBorderColor(C_BORDER[1], C_BORDER[2], C_BORDER[3], C_BORDER[4])
+        fs:SetTextColor(1, 1, 1, 0.9)
+    end)
+    b:HookScript("OnDisable", function() fs:SetTextColor(0.42, 0.42, 0.45, 1) end)
+    b:HookScript("OnEnable", function() fs:SetTextColor(1, 1, 1, 0.9) end)
     return b
 end
 
@@ -1348,6 +1367,8 @@ local function CreateMainFrame()
     ApplyFlat(frame, C_BG, C_BORDER)
 
     local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+
+    title:SetFont(FontPath(), 13, "")
     title:SetPoint("TOPLEFT", 10, -8)
     title:SetText(L.TITLE)
     frame.title = title
@@ -1406,6 +1427,8 @@ local function CreateMainFrame()
     end)
 
     local level = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+
+    level:SetFont(FontPath(), 11, "")
     level:SetPoint("RIGHT", lock, "LEFT", -6, 0)
     frame.level = level
 
@@ -1471,6 +1494,7 @@ local function CreateMainFrame()
 
         -- Spalte 3: Level
         local level = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        level:SetFont(FontPath(), 11, "")
         level:SetPoint("RIGHT", button, "LEFT", -COL_GAP, 0)
         level:SetWidth(COL_LEVEL)
         level:SetJustifyH("RIGHT")
@@ -1478,6 +1502,7 @@ local function CreateMainFrame()
 
         -- Spalte 2: Schritte
         local steps = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        steps:SetFont(FontPath(), 11, "")
         steps:SetPoint("RIGHT", level, "LEFT", -COL_GAP, 0)
         steps:SetWidth(COL_STEPS)
         steps:SetJustifyH("RIGHT")
@@ -1485,6 +1510,7 @@ local function CreateMainFrame()
 
         -- Spalte 1: Dungeon
         local name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        name:SetFont(FontPath(), 11, "")
         name:SetPoint("LEFT", row, "LEFT", 0, 0)
         name:SetPoint("RIGHT", steps, "LEFT", -COL_GAP, 0)
         name:SetJustifyH("LEFT")
@@ -1495,7 +1521,7 @@ local function CreateMainFrame()
         rows[i] = row
     end
 
-    local back = CreateFlatButton(frame, 100, 20, "")
+    local back = CreateFlatButton(frame, 100, 22, "")
     back:SetScript("OnClick", function() ReturnBack() end)
     back:Hide()
     frame.back = back
@@ -1684,6 +1710,8 @@ local function CreateMenuItem(index)
     b.check = check
 
     local text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+
+    text:SetFont(FontPath(), 11, "")
     text:SetPoint("LEFT", 16, 0)
     text:SetPoint("RIGHT", -2, 0)
     text:SetJustifyH("LEFT")
