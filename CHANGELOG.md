@@ -1,5 +1,9 @@
 # Patch notes – Destroza Dungeon Tracker
 
+## v3.3.0
+- New settings window in the look of Destroza QoL and Crafts with the tabs **Settings** (everything from the menu) and **Profiles**. Open it from the menu ("Settings & Profiles ..."), with /ddt settings or /ddt profiles.
+- Shared Destroza Profiles (v2): the profile panel can sit inside a tab; the stand-alone window with every Destroza addon stays (QoL > Character Setup > Destroza Profiles).
+
 ## v3.2.5
 - Same look as the other Destroza addons: EllesmereUI's warm dark panel and font, faint white borders, buttons with an accent border on hover.
 

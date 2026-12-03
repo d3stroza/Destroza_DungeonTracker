@@ -1600,6 +1600,7 @@ local function PrintHelp()
     line(L.HELP_REFRESH)
     line(L.HELP_LANG:format(L.CMD_LANG))
     line(L.HELP_DEBUG)
+    line("/ddt settings | profiles - settings window (Settings and Profiles tabs)")
 end
 
 -- Sprache des Fensters umstellen (Texte, die nicht bei jedem Render neu gesetzt werden)
@@ -1689,7 +1690,7 @@ local function MenuEntries()
     item(rawget(L, "MENU_AHSHOP") or "AH steps to Shopping List", DB.ahShopping ~= false,
         function() DB.ahShopping = (DB.ahShopping == false) end, true)
     item(L.MENU_REFRESH, nil, function() Refresh() end)
-    item("Profiles", nil, function() if _G.DestrozaProfiles then DestrozaProfiles.Open("dungeontracker") end end)
+    list[#list + 1] = { text = (rawget(L, "MENU_WINDOW") or "Settings & Profiles ..."), fn = function() ns.OpenSettings("settings") end, menuOnly = true }
     return list
 end
 
@@ -1806,6 +1807,192 @@ local function CreateMenu()
     end)
 end
 
+---------------------------------------------------------------------------
+-- Settings window (look of Destroza QoL / Crafts): tabs Settings | Profiles.
+-- Settings shows the same entries as the menu; Profiles holds the
+-- account-wide settings profiles of this addon.
+---------------------------------------------------------------------------
+local setWin
+local SET_W, SET_H = 560, 520
+
+local function SWText(parent, size, alpha)
+    local fs = parent:CreateFontString(nil, "OVERLAY")
+    fs:SetFont(FontPath(), size, "")
+    fs:SetShadowOffset(1, -1)
+    fs:SetShadowColor(0, 0, 0, 0.6)
+    fs:SetTextColor(1, 1, 1, alpha or 1)
+    fs:SetJustifyH("LEFT")
+    fs:SetWordWrap(false)
+    return fs
+end
+
+local function PaintSettings()
+    if not (setWin and setWin:IsShown() and setWin.page == "settings") then return end
+    local entries = MenuEntries()
+    local box = setWin.settings
+    box.items = box.items or {}
+    local r, g, b = Accent()
+    local col, group = 1, 0
+    local x0 = { 16, SET_W / 2 + 8 }
+    local y = { -14, -14 }
+    local n = 0
+    for _, entry in ipairs(entries) do
+        if not entry.menuOnly then
+            if entry.header then
+                group = group + 1
+                col = group <= 2 and 1 or 2
+                if y[col] < -14 then y[col] = y[col] - 10 end
+            end
+            n = n + 1
+            local it = box.items[n]
+            if not it then
+                it = CreateFrame("Button", nil, box)
+                it:SetHeight(22)
+                it.hl = it:CreateTexture(nil, "HIGHLIGHT")
+                it.hl:SetAllPoints()
+                it.hl:SetColorTexture(1, 1, 1, 0.06)
+                it.mark = CreateFrame("Frame", nil, it, BACKDROP_TEMPLATE)
+                it.mark:SetSize(14, 14)
+                it.mark:SetPoint("LEFT", 2, 0)
+                it.fill = it.mark:CreateTexture(nil, "ARTWORK")
+                it.fill:SetPoint("TOPLEFT", 3, -3)
+                it.fill:SetPoint("BOTTOMRIGHT", -3, 3)
+                it.fill:SetTexture(FLAT)
+                it.text = SWText(it, 12, 0.9)
+                it:SetScript("OnClick", function(self)
+                    local e = self.entry
+                    if not e or e.header then return end
+                    e.fn()
+                    Render()
+                    if menu and menu:IsShown() then BuildMenu() end
+                    PaintSettings()
+                end)
+                box.items[n] = it
+            end
+            it.entry = entry
+            it:ClearAllPoints()
+            it:SetPoint("TOPLEFT", box, "TOPLEFT", x0[col], y[col])
+            it:SetWidth(SET_W / 2 - 28)
+            if entry.header then
+                it.text:SetText(entry.header)
+                it.text:SetTextColor(r, g, b, 1)
+                it.text:SetPoint("LEFT", 0, 0)
+                it.mark:Hide()
+                it:EnableMouse(false)
+            else
+                it.text:SetText(entry.text)
+                it.text:SetTextColor(1, 1, 1, 0.9)
+                it.text:SetPoint("LEFT", 24, 0)
+                ApplyFlat(it.mark, { 0, 0, 0, 0.4 }, C_BORDER)
+                it.mark:Show()
+                it.fill:SetVertexColor(r, g, b, 1)
+                it.fill:SetShown(entry.checked and true or false)
+                it:EnableMouse(true)
+            end
+            it:Show()
+            y[col] = y[col] - 22
+        end
+    end
+    for i = n + 1, #box.items do box.items[i]:Hide() end
+end
+ns.PaintSettings = PaintSettings
+
+local function ShowSettingsPage(key)
+    setWin.page = key
+    local r, g, b = Accent()
+    for k, t in pairs(setWin.tabs) do
+        local on = k == key
+        t.text:SetTextColor(1, 1, 1, on and 1 or 0.6)
+        t.under:SetColorTexture(r, g, b, 1)
+        t.under:SetShown(on)
+    end
+    setWin.settings:SetShown(key == "settings")
+    setWin.profiles:SetShown(key == "profiles")
+    PaintSettings()
+end
+
+local function BuildSettingsWindow()
+    local f = CreateFrame("Frame", "DestrozaDungeonTrackerSettings", UIParent, BACKDROP_TEMPLATE)
+    setWin = f
+    f:SetSize(SET_W, SET_H)
+    f:SetPoint("CENTER")
+    f:SetFrameStrata("HIGH")
+    f:SetToplevel(true)
+    f:SetClampedToScreen(true)
+    f:EnableMouse(true)
+    f:SetMovable(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    ApplyFlat(f, { 0.069, 0.058, 0.047, 0.96 }, { 1, 1, 1, 0.08 })
+    tinsert(UISpecialFrames, "DestrozaDungeonTrackerSettings")
+
+    local r, g, b = Accent()
+    local title = SWText(f, 14, 1)
+    title:SetPoint("TOPLEFT", 14, -12)
+    title:SetText(("|cff%02x%02x%02xDestroza|r Dungeon Tracker"):format(r * 255, g * 255, b * 255))
+
+    f.tabs = {}
+    local prev
+    for _, t in ipairs({ { "settings", rawget(L, "MENU_TT") or "Settings" }, { "profiles", "Profiles" } }) do
+        local tb = CreateFrame("Button", nil, f)
+        tb:SetHeight(30)
+        tb.text = SWText(tb, 13, 1)
+        tb.text:SetPoint("CENTER")
+        tb.text:SetJustifyH("CENTER")
+        tb.text:SetText(t[2])
+        tb:SetWidth(math.ceil(tb.text:GetStringWidth()) + 22)
+        tb.under = tb:CreateTexture(nil, "OVERLAY")
+        tb.under:SetPoint("BOTTOMLEFT", 10, 0)
+        tb.under:SetPoint("BOTTOMRIGHT", -10, 0)
+        tb.under:SetHeight(2)
+        if prev then tb:SetPoint("LEFT", prev, "RIGHT", 0, 0)
+        else tb:SetPoint("TOPLEFT", title, "TOPRIGHT", 24, 7) end
+        tb:SetScript("OnClick", function() ShowSettingsPage(t[1]) end)
+        f.tabs[t[1]] = tb
+        prev = tb
+    end
+
+    local close = CreateFrame("Button", nil, f)
+    close:SetSize(24, 24)
+    close:SetPoint("TOPRIGHT", -6, -6)
+    close.text = SWText(close, 16, 0.6)
+    close.text:SetPoint("CENTER")
+    close.text:SetText("x")
+    close:SetScript("OnEnter", function(self) self.text:SetTextColor(1, 1, 1, 1) end)
+    close:SetScript("OnLeave", function(self) self.text:SetTextColor(1, 1, 1, 0.6) end)
+    close:SetScript("OnClick", function() f:Hide() end)
+
+    local ver = SWText(f, 10, 0.53)
+    ver:SetPoint("RIGHT", close, "LEFT", -8, 0)
+    ver:SetJustifyH("RIGHT")
+    ver:SetText("v" .. (((C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata)(ADDON_NAME, "Version") or "?"))
+
+    local line = f:CreateTexture(nil, "BORDER")
+    line:SetColorTexture(1, 1, 1, 0.08)
+    line:SetPoint("TOPLEFT", 1, -38)
+    line:SetPoint("TOPRIGHT", -1, -38)
+    line:SetHeight(1)
+
+    f.settings = CreateFrame("Frame", nil, f)
+    f.settings:SetPoint("TOPLEFT", 0, -39)
+    f.settings:SetPoint("BOTTOMRIGHT")
+    f.profiles = CreateFrame("Frame", nil, f)
+    f.profiles:SetPoint("TOPLEFT", 0, -39)
+    f.profiles:SetPoint("BOTTOMRIGHT")
+    f.profiles:Hide()
+    if _G.DestrozaProfiles and DestrozaProfiles.Embed then DestrozaProfiles.Embed(f.profiles, "dungeontracker") end
+    f:SetScript("OnShow", function() ShowSettingsPage(f.page or "settings") end)
+    f:Hide()
+end
+
+function ns.OpenSettings(page)
+    if not setWin then BuildSettingsWindow() end
+    if menu then menu:Hide() end
+    setWin:Show()
+    ShowSettingsPage(page or setWin.page or "settings")
+end
+
 -- Befehlswoerter in allen Sprachen akzeptieren
 local function Set(list) local t = {} for _, v in ipairs(list) do t[v] = true end return t end
 local ALIASES = {
@@ -1843,6 +2030,10 @@ SlashCmdList.DESTROZADUNGEONTRACKER = function(msg)
         else
             Print(L.MSG_COUNT_USAGE:format(L.CMD_ALL, MAX_ROWS, L.CMD_COUNT))
         end
+    elseif cmd == "settings" or cmd == "options" or cmd == "config" then
+        ns.OpenSettings("settings")
+    elseif cmd == "profiles" or cmd == "profile" then
+        ns.OpenSettings("profiles")
     elseif cmd == "minimap" then
         ToggleMinimap()
     elseif cmd == "lock" then
